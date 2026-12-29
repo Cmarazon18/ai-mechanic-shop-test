@@ -1,0 +1,97 @@
+# Every number that shapes the town. Money is in whole dollars here;
+# the engine turns it into whole cents.
+
+[run]
+weeks = 12
+
+[town]
+drivers_per_hour = 4.4      # average for the whole town
+mood_swing = 0.12           # each run is up to this much busier or quieter
+season_swing = 0.12         # demand rises and falls this much over a year
+hours_per_day = 8
+bays = 4                    # one mechanic per bay, so also the most mechanics
+lot_size = 9                # cars waiting before a shop turns people away
+max_wait_hours = 16         # a car waiting longer than this goes next
+
+[start]
+cash = 60000
+mechanics = 2
+rating = 3.6
+labor_rate = 110
+ad_spend = 500
+mechanic_pay = 28
+
+[jobs.oil]
+share = 0.50
+hours = 1
+parts_profit = 26
+
+[jobs.brakes]
+share = 0.35
+hours = 2
+parts_profit = 78
+
+[jobs.engine]
+share = 0.15
+hours = 6
+parts_profit = 235
+
+[costs]
+shop_cost_per_hour = 60     # per billed hour
+wage_percent = 115          # wages plus 15% payroll costs
+overhead_per_day = 80
+hire = 9000
+comeback_per_hour = 45      # redoing a job, per hour the job takes
+
+[drivers]                   # how drivers pick a shop, see customers.py
+rating_weight = 1.8         # per star above or below the usual rating
+usual_rating = 3.6
+price_weight = 0.022        # per dollar above or below the usual rate
+usual_rate = 110
+high_price_weight = 0.0003  # extra dislike that grows the further above usual
+wait_weight = 0.24          # per car already waiting
+ad_weight = 0.5             # strength of ads
+ad_scale = 500              # smaller = ads run out of steam sooner
+leave_town_below = 0.5      # if even the best shop scores lower, the driver leaves
+
+[rating]
+best = 4.7                  # what a customer gives with no wait and no comeback
+wait_penalty = 0.05         # stars lost per hour waited
+comeback_penalty = 3.0
+speed = 0.02                # how far one customer moves the rating
+
+[comebacks]                 # chance that a repair comes back
+base = 0.04
+rushed = 0.05               # added when too many cars are waiting
+rushed_above_waiting = 6
+new_hire = 0.20             # added while a mechanic is new
+new_hire_days = 45
+low_pay_per_dollar = 0.01   # added per dollar of pay below fair_pay
+fair_pay = 28
+
+[quitting]                  # weekly chance that a shop loses a mechanic
+base = 0.008
+per_dollar_behind = 0.012   # added per dollar below the best-paying rival
+
+[limits]                    # what a shop owner may choose
+labor_rate = [60, 200]
+labor_rate_change_percent = 20
+ad_spend = [0, 3000]
+hire = [-1, 2]
+mechanics = [1, 4]
+mechanic_pay = [18, 45]
+reasoning_length = 600
+note_length = 300
+
+[wake_ups]
+rival_cut_percent = 10
+days_between = 7
+
+[standard]                  # the no-AI shop's fixed plan
+labor_rate = 110
+ad_spend = 500
+mechanic_pay = 28
+busy_percent = 90
+busy_weeks = 4
+hire_cash_above = 60000
+min_mechanics = 2
