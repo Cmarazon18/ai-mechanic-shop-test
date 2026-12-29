@@ -1,5 +1,7 @@
 # Every number that shapes the town. Money is in whole dollars here;
 # the engine turns it into whole cents.
+#
+# The town was approved and locked on 2026-12-29. tests/test_locked.py fails if it changes.
 
 [run]
 weeks = 12

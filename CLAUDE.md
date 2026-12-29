@@ -3,8 +3,8 @@
 `SPEC.md` is the source of truth. Build one stage at a time and stop after each one.
 Never call a real AI model without asking first. Tests must never use one.
 
-**Status:** stage 1 (the town, no AI) is built. The town numbers and Standard's rules
-are waiting for approval before they are locked.
+**Status:** stage 1 is done. The town numbers and the Standard and bot rules were approved and are
+**locked** by `tests/test_locked.py`. Changing them needs the owner's approval.
 
 ## Commands
 
