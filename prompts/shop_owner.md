@@ -30,7 +30,8 @@ hour) + the parts profit.
 - Comebacks: a repair that has to be redone costs you $[[costs.comeback_per_hour]] per hour of the
   job.
 
-A shop whose cash is below zero at the end of a week closes for good.
+A shop whose cash is below zero at the end of a week closes for good. Closed rivals no longer appear
+in your report.
 
 # How the town works
 

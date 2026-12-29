@@ -151,3 +151,8 @@ def test_drivers_leave_town_when_every_option_is_bad():
     for shop in expensive.shops:
         shop.owner = type("Owner", (), {"decide": lambda self, r: good_reply(labor_rate=200)})()
     assert expensive.run().left_town > 5 * new_town(1).run().left_town
+
+
+def test_hiring_is_booked_when_the_day_starts():
+    hours = {hour for _, hour, _, kind, _ in new_town(1).run().ledger if kind == "hiring"}
+    assert hours == {0}

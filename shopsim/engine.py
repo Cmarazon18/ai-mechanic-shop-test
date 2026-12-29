@@ -105,6 +105,7 @@ class Town:
         for shop in self.open_shops():
             shop.today = {"profit": 0, "busy_hours": 0, "mechanic_hours": 0, "turned_away": 0}
             shop.cut_rate_today = False
+        self.hour = 0
         self.hold_decisions()
         for hour in range(self.config["town"]["hours_per_day"]):
             self.hour = hour
