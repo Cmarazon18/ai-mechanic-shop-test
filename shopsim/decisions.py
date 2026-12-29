@@ -7,6 +7,47 @@ class DecisionError(ValueError):
     """A reply broke the rules. The message says exactly how."""
 
 
+class FailedDecision(Exception):
+    """An owner used up its tries. The shop keeps its current settings."""
+
+
+def keep_settings(report):
+    """The decision used when an owner fails to give a valid one."""
+    return {
+        **report["settings"],
+        "hire": 0,
+        "reasoning": "",
+        "note_to_self": report["your_last_note"],
+    }
+
+
+def reply_schema(config):
+    """The shape of a reply, for tools that can enforce one.
+
+    It leaves out the limits on purpose. Some tools quietly make their model try again until the
+    schema fits, so limits in here would give that model extra tries the others don't get.
+    """
+    number, text = {"type": "integer"}, {"type": "string"}
+    fields = {
+        "labor_rate": number,
+        "ad_spend": number,
+        "hire": number,
+        "mechanic_pay": number,
+        "job_priority": {
+            "type": "array",
+            "items": {"type": "string", "enum": list(config["jobs"])},
+        },
+        "reasoning": text,
+        "note_to_self": text,
+    }
+    return {
+        "type": "object",
+        "properties": fields,
+        "required": list(fields),
+        "additionalProperties": False,
+    }
+
+
 def build_report(shop, rivals, day, total_days, trigger):
     """Everything one shop may know. Rivals show only their rate and rating."""
     last = week_totals(shop.history[-7:])
@@ -15,7 +56,7 @@ def build_report(shop, rivals, day, total_days, trigger):
         "trigger": trigger,
         "week": day // 7 + 1,
         "weeks_left": (total_days - day + 6) // 7,
-        "cash": round(shop.cash / 100),
+        "cash": shop.cash // 100,  # rounded down, so it never promises money that isn't there
         "profit_last_week": last["profit"],
         "busy_percent": last["busy_percent"],
         "cars_waiting": len(shop.waiting),
@@ -51,8 +92,11 @@ def compare_weeks(last, before):
     return {name: last[name] - before[name] for name in last}
 
 
-def check_decision(reply, shop, config):
-    """Raise DecisionError if the reply is not allowed. Never fixes it quietly."""
+def check_decision(reply, report, config):
+    """Raise DecisionError if the reply is not allowed. Never fixes it quietly.
+
+    It checks against the report, so an owner is only held to what it was told.
+    """
     limits = config["limits"]
     expected = {
         "labor_rate", "ad_spend", "hire", "mechanic_pay",
@@ -66,8 +110,8 @@ def check_decision(reply, shop, config):
 
     for name in ("labor_rate", "ad_spend", "hire", "mechanic_pay"):
         check_number(name, reply[name], *limits[name])
-    check_rate_change(reply["labor_rate"], shop.labor_rate, limits)
-    check_hire(reply["hire"], shop, config)
+    check_rate_change(reply["labor_rate"], report["settings"]["labor_rate"], limits)
+    check_hire(reply["hire"], report, config)
     check_priority(reply["job_priority"], list(config["jobs"]))
     check_text("reasoning", reply["reasoning"], limits["reasoning_length"])
     check_text("note_to_self", reply["note_to_self"], limits["note_length"])
@@ -87,16 +131,18 @@ def check_rate_change(new, old, limits):
         raise DecisionError(f"labor_rate can change by at most {percent}% from {old}, got {new}.")
 
 
-def check_hire(hire, shop, config):
+def check_hire(hire, report, config):
+    if hire == 0:
+        return
     low, high = config["limits"]["mechanics"]
-    staff = len(shop.mechanics) + hire
-    if hire and not low <= staff <= high:
+    staff = report["mechanics"] + hire
+    if not low <= staff <= high:
         raise DecisionError(
             f"hire {hire} would leave {staff} mechanics; allowed is {low} to {high}."
         )
-    cost = max(0, hire) * config["costs"]["hire"]
-    if cost * 100 > shop.cash and hire > 0:
-        raise DecisionError(f"hire {hire} costs ${cost}, but cash is ${shop.cash // 100}.")
+    cost = hire * config["costs"]["hire"]
+    if hire > 0 and cost > report["cash"]:
+        raise DecisionError(f"hire {hire} costs ${cost}, but cash is ${report['cash']}.")
 
 
 def check_priority(priority, jobs):

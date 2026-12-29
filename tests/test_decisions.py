@@ -1,15 +1,21 @@
 import json
+import re
 
 import pytest
 from helpers import good_reply, new_town
 
-from shopsim.decisions import DecisionError, build_report, check_decision
+from shopsim.config import load_briefing, load_config
+from shopsim.decisions import DecisionError, build_report, check_decision, reply_schema
 from shopsim.shops import Standard
+
+
+def first_report(town):
+    return build_report(town.shops[0], town.shops[1:], 0, town.days, "Weekly check-in.")
 
 
 def check(**changes):
     town = new_town(1)
-    check_decision(good_reply(**changes), town.shops[0], town.config)
+    check_decision(good_reply(**changes), first_report(town), town.config)
 
 
 def test_a_good_reply_passes():
@@ -51,29 +57,55 @@ def test_missing_fields_and_non_objects_are_refused():
     town = new_town(1)
     for bad in ({}, [], None, "text"):
         with pytest.raises(DecisionError):
-            check_decision(bad, town.shops[0], town.config)
+            check_decision(bad, first_report(town), town.config)
 
 
 def test_hiring_needs_the_cash_and_the_room():
     town = new_town(1)
     shop = town.shops[0]
+
+    def try_to_hire(number):
+        check_decision(good_reply(hire=number), first_report(town), town.config)
+
     shop.cash = 17999_99
-    check_decision(good_reply(hire=1), shop, town.config)
+    try_to_hire(1)
     with pytest.raises(DecisionError, match="cash"):
-        check_decision(good_reply(hire=2), shop, town.config)
+        try_to_hire(2)
     shop.cash = 60000_00
     shop.mechanics = shop.mechanics * 2
     with pytest.raises(DecisionError, match="mechanics"):
-        check_decision(good_reply(hire=1), shop, town.config)
+        try_to_hire(1)
     shop.mechanics = shop.mechanics[:1]
     with pytest.raises(DecisionError, match="mechanics"):
-        check_decision(good_reply(hire=-1), shop, town.config)
+        try_to_hire(-1)
 
 
 def test_a_shop_in_debt_can_still_reply_without_hiring():
     town = new_town(1)
     town.shops[0].cash = -100
-    check_decision(good_reply(), town.shops[0], town.config)
+    check_decision(good_reply(), first_report(town), town.config)
+
+
+def test_the_schema_matches_the_checks():
+    config = load_config()
+    schema = reply_schema(config)
+    assert set(schema["properties"]) == set(good_reply())
+    # A limit in the schema would give some AIs hidden extra tries.
+    assert not {"minimum", "maximum", "maxLength"} & set(re.findall(r"\w+", json.dumps(schema)))
+
+
+def test_the_briefing_is_filled_in_and_gives_nothing_away():
+    config = load_config()
+    config["run"]["weeks"] = 7
+    config["costs"]["hire"] = 8765
+    text = load_briefing(config)
+    assert "[[" not in text
+    assert "lasts 7 weeks" in text
+    assert "$8765" in text
+    for word in ["Claude", "GPT", "Gemini", "Standard", "AI ", "seed", "0.022", "4.4"]:
+        assert word not in text
+    example = json.loads(text[text.rindex("{") :])
+    assert set(example) == set(good_reply())
 
 
 def test_reports_never_contain_a_rivals_private_numbers():

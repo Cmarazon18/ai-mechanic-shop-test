@@ -8,7 +8,7 @@ import random
 from dataclasses import dataclass, field
 
 from shopsim.customers import choose_shop, make_drivers
-from shopsim.decisions import build_report, check_decision
+from shopsim.decisions import FailedDecision, build_report, check_decision, keep_settings
 
 SHOP_NAMES = ["Northside Auto", "Riverside Garage", "Main Street Motors", "Hilltop Repair"]
 
@@ -135,14 +135,19 @@ class Town:
             build_report(shop, self.rivals(shop), self.day, self.days, trigger)
             for shop, trigger in due
         ]
-        replies = [
-            shop.owner.decide(report) for (shop, _), report in zip(due, reports, strict=True)
-        ]
-        for (shop, _), reply in zip(due, replies, strict=True):
-            check_decision(reply, shop, self.config)
-        for (shop, _), report, reply in zip(due, reports, replies, strict=True):
+        answers = [self.ask(shop, report) for (shop, _), report in zip(due, reports, strict=True)]
+        for (shop, _), report, (reply, error) in zip(due, reports, answers, strict=True):
             self.apply_decision(shop, reply)
-            self.decisions.append((self.day, shop.seat, report, reply))
+            self.decisions.append((self.day, shop.seat, report, reply, error))
+
+    def ask(self, shop, report):
+        """Returns (decision, None), or (current settings, what went wrong)."""
+        try:
+            reply = shop.owner.decide(report)
+        except FailedDecision as failure:
+            return keep_settings(report), str(failure)
+        check_decision(reply, report, self.config)
+        return reply, None
 
     def trigger(self, shop):
         reason, shop.wake_reason = shop.wake_reason, None

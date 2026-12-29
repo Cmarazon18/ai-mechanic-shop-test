@@ -97,3 +97,21 @@ busy_percent = 90
 busy_weeks = 4
 hire_cash_above = 60000
 min_mechanics = 2
+
+# ---- The AIs. Nothing below here changes the town. ----
+
+[ai_calls]
+max_per_run = 120           # real calls, retries included; the run pauses at this number
+timeout_seconds = 180
+retry_waits = [10, 60, 300] # seconds to wait after each technical problem, then pause the run
+
+# One entry per AI. "connector" is a file in shopsim/ai/.
+
+[ai.claude]
+connector = "claude"
+model = "claude-haiku-5-5"  # a suggestion, not yet confirmed by the owner
+effort = "medium"           # how hard it thinks: low, medium, high, xhigh or max
+
+[ai.fake]                   # no real AI; for trying things out for free
+connector = "fake"
+model = "fake"

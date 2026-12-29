@@ -69,7 +69,7 @@ def test_first_decision_is_on_day_one_and_early_ones_are_a_week_apart():
     town = new_town(4, weeks=52).run()
     early_total = 0
     for shop in town.shops:
-        days = [(day, report["trigger"]) for day, seat, report, _ in town.decisions
+        days = [(day, report["trigger"]) for day, seat, report, *_ in town.decisions
                 if seat == shop.seat]  # fmt: skip
         assert days[0][0] == 0
         assert [day for day, trigger in days if trigger.startswith("Weekly")] == list(
