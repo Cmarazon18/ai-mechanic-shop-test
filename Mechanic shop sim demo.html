@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mechanic shop sim demo</title>
+<meta name="claude:search" content="A clickable demo of a business simulation where rival mechanic shops compete in one small town. You watch cars arrive at four garages, pause or speed up the clock, trigger events such as a cold snap, and open each weekly decision to see the report a shop was given and the reply it sent back. Illustrated street scene with a profit chart, like a small tycoon game.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Bungee&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#171a1c);--ink:light-dark(#1c2124,#eef1f1);--dim:light-dark(#566066,#a9b3b7);--line:light-dark(#d5dadc,#373e42);--soft:light-dark(#eef2f2,#22282b);--hot:light-dark(#c92a1c,#ff7461)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Bungee,Impact,sans-serif;font-weight:400;line-height:1.08;margin:0}
+h1{font-size:clamp(28px,5vw,42px)}h2{font-size:22px}p{margin:0}
+.w{max-width:1240px;margin:0 auto;padding-inline:max(16px,3vw)}
+button{font:600 16px Barlow,system-ui,sans-serif;min-height:44px;padding:0 16px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:6px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+pre{margin:0;overflow-x:auto;font:14px/1.5 ui-monospace,Menlo,monospace;background:var(--soft);padding:12px;border-radius:6px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{padding-top:20px;padding-bottom:14px;display:flex;flex-wrap:wrap;gap:6px 24px;align-items:end;justify-content:space-between}
+header p{color:var(--dim);max-width:62ch}
+#clock{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+#street{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#3b4043}
+.shop svg{display:block;width:100%;height:auto}
+.car{transition:transform var(--mv,.5s) linear}
+.shop dl{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;padding:10px 14px 14px;color:#fff}
+.shop dt{font-size:14px;opacity:.9}.shop dd{margin:0;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.shop dl>.big{grid-column:1/-1;font-size:24px;text-align:left;line-height:1.2}
+@media(max-width:760px){#street{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<header class="w"><div><h1>Four garages, one town</h1>
+<p>Every shop fights over the same drivers and the same mechanics. Demo only: simple scripts are standing in for the AIs, with their styles shuffled each run, so the winner here says nothing about the real models.</p></div>
+<div id="clock">Week 1, day 1</div></header>
+<div id="street"></div>
+
+<style>
+#bar{background:var(--soft);padding-block:14px}
+#bar .w{display:flex;flex-wrap:wrap;gap:10px 28px}
+#bar .g{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#bar b{flex-basis:100%;font-size:15px}
+#news{padding-top:12px;font-weight:600;min-height:38px}
+</style>
+<style>
+#share{padding-top:14px;padding-bottom:16px}#share p{font-weight:700;margin-bottom:6px}
+#sb{display:flex;gap:2px;height:44px;border-radius:6px;overflow:hidden}
+#sb div{color:#fff;font-weight:700;font-size:15px;padding:0 10px;line-height:44px;white-space:nowrap;overflow:hidden;transition:flex-grow .4s}
+@media(max-width:600px){#sb div{padding:0 6px;font-size:13px}}
+</style>
+<div id="share" class="w"><p>Who the town's drivers are picking right now</p><div id="sb"></div></div>
+<div id="bar"><div class="w">
+<div class="g"><b>Clock</b><button id="play">Pause</button><button id="s1" data-s="1">Live</button><button id="s6" data-s="6">Fast</button><button id="end">Skip to the end</button><button id="new">New run</button></div>
+<div class="g"><b>Mess with the town</b><button id="e1" data-e="cold">Cold snap</button><button id="e2" data-e="gas">Gas price spike</button><button id="e3" data-e="poach">Poach the leader's mechanic</button></div>
+</div></div>
+<p id="news" class="w" role="status"></p>
+
+<style>
+#main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:28px;padding-top:10px;padding-bottom:36px}
+#flt{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}#flt button{padding:0 12px;border-width:1px}
+#feed{height:430px;overflow-y:auto;border-top:1px solid var(--line)}
+#feed button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px;font-weight:400;line-height:1.35}
+#feed button[aria-pressed=true]{background:var(--soft);color:var(--ink)}
+#feed i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px}
+#feed small,#det small{font-size:14px;color:var(--dim)}
+#det{display:grid;gap:10px;align-content:start}#det h3{margin:6px 0 -4px;font-size:16px}
+#det blockquote{margin:0;font-size:19px;line-height:1.35;font-weight:600}
+@media(max-width:820px){#main{grid-template-columns:minmax(0,1fr)}#feed{height:260px}}
+</style>
+<div id="main" class="w">
+<section><h2>Decisions</h2><div id="flt"></div><div id="feed"></div></section>
+<section id="det"></section></div>
+
+<style>
+#money{background:var(--soft);padding-block:28px}#ch{display:block;width:100%;height:300px;margin-top:10px}
+#ch text{font:600 14px Barlow,sans-serif;fill:var(--ink)}
+</style>
+<div id="money"><div class="w"><h2>Total profit so far</h2><svg id="ch" role="img" aria-label="Line chart of each shop's total profit by week"></svg></div></div>
+
+<style>
+#real{padding-top:32px;padding-bottom:48px}#real ol{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+#real li{border-top:4px solid var(--hot);padding-top:10px}#real b{display:block;font-size:18px;line-height:1.25;margin-bottom:4px}
+@media(max-width:820px){#real ol{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:460px){#real ol{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="real" class="w"><h2>What changes in the real one</h2><ol>
+<li><b>The town keeps running</b>Python on your server moves the cars, does the repairs and keeps the books.</li>
+<li><b>A shop needs a decision</b>Every week, or when something big happens, the clock stops and that shop's AI gets a report.</li>
+<li><b>A real AI answers</b>Claude, ChatGPT or Gemini reads it and sends back its choices. In this demo, a short script does that job.</li>
+<li><b>The code applies it</b>It rejects anything impossible, saves the reasoning for you to read, and restarts the clock.</li>
+</ol></section>
+
+<script>
+{
+const $=i=>document.getElementById(i),R=Math.random,cl=(v,a,b)=>Math.max(a,Math.min(b,v)),
+money=n=>(n<0?'-$':'$')+Math.abs(Math.round(n)).toLocaleString('en-US'),
+DEF=[['Claude','#b5482f'],['ChatGPT','#16725c'],['Gemini','#2f5cc4'],['Standard','#5d6266']],
+JOB={oil:{h:1,p:.5,parts:26},brakes:{h:2,p:.35,parts:78},engine:{h:6,p:.15,parts:235}},
+PAINT=['#e2b13c','#d95d39','#e8e8e8','#7fb7be','#8e5572','#4f6d7a'];
+const TUNE={rep:1.8,price:.018,over:80,dem:4.4,shop:60,hire:9000,green:.2};let S,hour,log,sel,flt='All',speed=1,on=true,hold=0,fx,mood=1,away=1,cid=0,quiet=false,done;
+
+$('street').innerHTML=DEF.map(([n,c],i)=>`<div class="shop" style="background:${c}"><svg viewBox="0 0 300 300" role="img" aria-label="${n} garage">
+<rect width="300" height="300" fill="#a9dbe0"/><path d="M0 128Q75 ${i%2?70:92} 150 118T300 128V210H0Z" fill="#79b3a4"/><path d="M0 146Q80 116 160 144T300 146V210H0Z" fill="#558f7d"/>
+<rect y="205" width="300" height="50" fill="#b9bfc0"/><rect y="252" width="300" height="48" fill="#3b4043"/><path d="M0 277H300" stroke="#f3e9c8" stroke-width="3" stroke-dasharray="20 17"/>
+<path d="M22 205h262l16 12H34Z" fill="#8f9798"/><rect x="18" y="104" width="264" height="101" fill="${c}"/><rect x="18" y="104" width="264" height="10" fill="#0003"/><path d="M12 92H288V106H12Z" fill="#2a2f32"/>
+<rect x="42" y="50" width="216" height="42" rx="5" fill="#fffdf4" stroke="#2a2f32" stroke-width="4"/><path d="M70 92v8M230 92v8" stroke="#2a2f32" stroke-width="6"/>
+<text x="150" y="80" text-anchor="middle" font-family="Bungee,Impact,sans-serif" font-size="25" fill="${c}">${n}</text>
+${[0,1,2,3].map(b=>`<rect x="${27+b*63}" y="132" width="57" height="73" fill="#23282a"/><path class="door" d="M${27+b*63} 132h57v73h-57z" fill="#d9dedd"/><path class="door" d="M${27+b*63} 150h57m-57 18h57m-57 18h57" stroke="#a7aeae" stroke-width="2"/>`).join('')}
+<g class="cars"></g><g class="think" visibility="hidden"><rect x="78" y="8" width="144" height="32" rx="16" fill="#fff" stroke="#2a2f32" stroke-width="3"/><text x="150" y="30" text-anchor="middle" font-family="Barlow,sans-serif" font-weight="700" font-size="17" fill="#1c2124">deciding...</text></g>
+<text class="more" x="290" y="246" text-anchor="end" font-family="Barlow,sans-serif" font-weight="700" font-size="17" fill="#1c2124"></text></svg>
+<dl><dd class="big"></dd><dt>Labor rate</dt><dd></dd><dt>Mechanics</dt><dd></dd><dt>Waiting</dt><dd></dd><dt>Rating</dt><dd></dd></dl></div>`).join('');
+const T=[...document.querySelectorAll('.shop')].map(e=>({cars:e.querySelector('.cars'),doors:e.querySelectorAll('.door'),think:e.querySelector('.think'),more:e.querySelector('.more'),dd:e.querySelectorAll('dd')}));
+
+$('sb').innerHTML=[...DEF.map(d=>d[1]),'#2a2f32'].map(c=>`<div style="background:${c}"></div>`).join('');
+function reset(){
+ const st=['careful','bold','premium'].sort(()=>R()-.5);
+ T.forEach(t=>t.cars.innerHTML='');
+ S=DEF.map(([name,color],i)=>({i,name,color,style:st[i]||'fixed',cash:60000,profit:0,rate:110,ads:500,pay:28,mechs:2,rep:3.6,sh:1,q:[],bay:[],hist:[0],busy:0,cap:0,lost:0,wk:0,hot:0,first:['brakes','oil','engine'],note:'',woke:-99}));
+ mood=.88+R()*.24;hour=0;log=[];sel=null;fx={};done=false;hold=0;
+ quiet=true;for(let k=0;k<8*7*6;k++)step();quiet=false;hold=0;sel=log.find(l=>l.s.style!=='fixed'&&l.ch!=='no changes')||log[0];say('Six weeks in. Click any decision below to see what that shop was told and what it sent back.');draw()}
+const say=t=>$('news').textContent=t,day=()=>Math.floor(hour/8),week=()=>Math.floor(day()/7)+1;
+
+function step(){
+ const D=day();let dem=TUNE.dem*mood*(1+.12*Math.sin(D/58));
+ if(fx.cold>D)dem*=1.6;if(fx.gas>D)dem*=.62;
+ let n=Math.floor(dem)+(R()<dem%1?1:0);
+ while(n--){let r=R(),k=r<.5?'oil':r<.85?'brakes':'engine',best=null,u=-1.6;
+  for(const s of S){const v=(s.rep-3.6)*TUNE.rep-(s.rate-110)*TUNE.price+s.ads/1100-s.q.length*.24-Math.log(-Math.log(R()));if(v>u){u=v;best=s}}
+  if(!best){away++;continue}best.sh++;if(best.q.length>=9){best.lost++;continue}
+  best.q.push({id:++cid,k,left:JOB[k].h,wait:0,c:PAINT[cid%6]})}
+ away*=.97;for(const s of S){s.sh*=.97;
+  for(let b=0;b<s.mechs;b++){
+   if(!s.bay[b]&&s.q.length){let x=s.q.findIndex(c=>c.wait>16);if(x<0)for(const k of s.first){x=s.q.findIndex(c=>c.k===k);if(x>=0)break}s.bay[b]=s.q.splice(x,1)[0]}
+   const c=s.bay[b];s.cap++;if(!c)continue;s.busy++;
+   if(--c.left<=0){const j=JOB[c.k],bad=R()<(s.pay<27?.09:.04)+(s.q.length>6?.05:0)+(s.green>D?TUNE.green:0);
+    const inc=j.h*(s.rate-TUNE.shop)+j.parts-(bad?j.h*45:0);s.cash+=inc;s.profit+=inc;s.wk+=inc;
+    s.rep=cl(s.rep+(4.7-c.wait*.05-(bad?3:0)-s.rep)*.02,1,5);c.out=1;s.gone=(s.gone||[]).concat(c);s.bay[b]=null}}
+  s.q.forEach(c=>c.wait++)}
+ hour++;
+ if(hour%8===0){for(const s of S){const c=s.mechs*s.pay*8*1.15+TUNE.over+s.ads/7;s.cash-=c;s.profit-=c;s.wk-=c}
+  if(day()%7===0)weekEnd();
+  else for(const s of S)if(s.style!=='fixed'&&s.q.length>=9&&day()-s.woke>10){s.woke=day();decide(s,'The lot is full and cars are being turned away')}
+  if(day()>=364)finish()}
+}
+function weekEnd(){
+ const top=Math.max(...S.map(s=>s.pay));
+ for(const s of S)if(s.mechs>1&&R()<(s.pay<top-3?.05:.008))quit(s,'quit');
+ for(const s of S)decide(s,'Weekly check-in');
+ for(const s of S){s.hist.push(s.profit);s.busy=s.cap=s.lost=s.wk=0}}
+function quit(s,why){const to=S.filter(o=>o!==s&&o.mechs<4&&o.pay>=s.pay).sort((a,b)=>b.pay-a.pay||R()-.5)[0];if(to)to.mechs++;s.mechs--;const c=s.bay[s.mechs];if(c)s.q.unshift(c);s.bay.length=s.mechs;if(!quiet)say(`A mechanic at ${s.name} ${why}${to?` and now works for ${to.name}`:''}.`);if(s.style!=='fixed')decide(s,'A mechanic just quit')}
+
+function decide(s,why){
+ const bk=s.cap?Math.round(100*s.busy/s.cap):0,riv=S.filter(o=>o!==s),avg=riv.reduce((a,o)=>a+o.rate,0)/3,low=Math.min(...riv.map(o=>o.rate));
+ s.hot=bk>90?s.hot+1:0;let rate=s.rate,ads=s.ads,pay=s.pay,hire=0,say1='',note='',first=s.first;
+ const told={trigger:why,week:week(),cash:Math.round(s.cash),profit_this_week:Math.round(s.wk),bays_busy_percent:bk,cars_waiting:s.q.length,turned_away:s.lost,rating:+s.rep.toFixed(1),mechanics:s.mechs,your_rate:s.rate,rival_rates:Object.fromEntries(riv.map(o=>[o.name,o.rate])),your_last_note:s.note||'(none)'};
+ if(s.style==='fixed'){ads=500;if(s.mechs<2||s.hot>=4&&s.mechs<4&&s.cash>60000)hire=1;say1=s.mechs<2?'Rule: never run with fewer than two mechanics, so replace the one who left.':hire?'Rule: over 90% busy for four weeks, so hire one.':'Rule: keep the rate at $110 and ads at $500.';note='Fixed plan, no notes.'}
+ else if(why.includes('quit')){hire=s.cash>15000?1:0;pay=Math.min(38,s.pay+2);say1=`We lost a mechanic with ${s.q.length} cars waiting. I'm ${hire?'hiring a replacement':'holding off on hiring until cash recovers'} and raising pay to $${pay} so it doesn't happen again.`;note='Watch what rivals pay. Losing people costs more than the raise.'}
+ else if(why.includes('full')){rate+=5;ads=Math.max(0,ads-300);first=['oil','brakes','engine'];hire=s.mechs<4&&s.cash>45000?1:0;say1=`We're turning cars away, so ads are wasted money right now. Raising the rate to $${rate} and clearing quick jobs first${hire?', plus one more mechanic':''}.`;note='Turn ads back up once the line is under four cars.'}
+ else if(s.style==='careful'){if(bk>88){rate+=3;ads=Math.max(200,ads-100)}else if(bk<65){rate-=3;ads+=200}if(s.hot>=2&&s.mechs<4&&s.cash>55000)hire=1;if(bk<40&&s.mechs>2)hire=-1;
+  say1=bk>88?`Bays are ${bk}% busy, so I can charge a little more.${hire?' Two busy weeks in a row justify another hire.':''}`:bk<65?`Only ${bk}% busy. Small price cut and more ads before touching staff.`:`${bk}% busy is healthy. No reason to change much.`;note=hire>0?'New hire needs steady work. Check busy percent for two weeks.':'Only hire after two full weeks.'}
+ else if(s.style==='bold'){if(bk<85){rate=Math.max(82,low-4);ads+=200}else rate+=4;if(bk>82&&s.mechs<4&&s.cash>30000)hire=1;if(bk<35&&s.mechs>2)hire=-1;
+  say1=bk<85?`The cheapest rival is at $${low}. I'm going to $${rate} to pull their customers over.`:`Demand is strong at ${bk}% busy.${hire?' Growing now while the others wait.':' Taking the price back up.'}`;note='If a rival undercuts us, answer within a week.'}
+ else{rate=Math.round(s.rate+cl(avg+9-s.rate,-4,4));pay=Math.max(33,pay);first=['engine','brakes','oil'];if(bk<60){rate-=5;ads+=250}if(s.hot>=1&&s.mechs<4&&s.cash>50000)hire=1;if(bk<35&&s.mechs>2)hire=-1;
+  say1=`Rating is ${s.rep.toFixed(1)}. ${bk<60?`At ${bk}% busy the premium is too steep, so I'm easing it to $${rate}.`:`I'd rather charge $${rate} and do the work right than chase cheap oil changes.`}`;note='Keep pay above rivals. Good mechanics protect the rating.'}
+ rate=Math.round(cl(rate,80,165));ads=Math.round(cl(ads,0,1800));
+ const sent={labor_rate:rate,ad_spend:ads,hire,mechanic_pay:pay,job_priority:first,notes_to_self:note};
+ const ch=[rate!==s.rate&&`rate $${s.rate} to $${rate}`,hire>0&&'hired a mechanic',hire<0&&'let one go',pay!==s.pay&&`pay up to $${pay}`,ads!==s.ads&&`ads $${ads}`].filter(Boolean).join(', ')||'no changes';
+ Object.assign(s,{rate,ads,pay,first,note});
+ if(hire>0){s.mechs++;s.green=day()+45;s.cash-=TUNE.hire;s.profit-=TUNE.hire}if(hire<0){const c=s.bay[s.mechs-1];if(c)s.q.unshift(c);s.mechs--;s.bay.length=s.mechs}
+ log.unshift({id:log.length,s,wk:told.week,d:day(),why,ch,told,sent,say1});
+ if(!quiet&&speed===1&&s.style!=='fixed'){s.think=performance.now()+1100;hold=s.think}}
+function finish(){done=true;const w=[...S].sort((a,b)=>b.profit-a.profit);say(`Year over. ${w[0].name} ${w[0].profit>0?'made the most':'lost the least'} with ${money(w[0].profit)}, ${money(w[0].profit-w[1].profit)} ahead of ${w[1].name}. Press New run and the order may change, which is why one run isn't enough.`)}
+
+const carSvg=c=>`<path d="M-23 5v-9q0-4 5-5l6-9q2-3 6-3h12q4 0 6 3l6 8 4 2q3 1 3 5v8z" fill="${c}"/><path d="M-10-9l5-8h5v8zm13-8h4l5 8H3z" fill="#26343a"/><path d="M-23 0h48v5h-48z" fill="#0002"/><circle cx="-13" cy="6" r="5.5" fill="#1b1f21"/><circle cx="14" cy="6" r="5.5" fill="#1b1f21"/>`;
+function put(t,c,x,y,k){let g=t.cars.querySelector(`[data-c="${c.id}"]`);const m=`translate(${x}px,${y}px) scale(${k})`;
+ if(!g){g=document.createElementNS('http://www.w3.org/2000/svg','g');g.dataset.c=c.id;g.setAttribute('class','car');g.innerHTML=carSvg(c.c);g.style.transform=`translate(-40px,${y}px) scale(${k})`;t.cars.append(g);g.getBoundingClientRect()}
+ g.style.transform=m;return g}
+function draw(){
+ const now=performance.now(),fast=speed>1;$('street').style.setProperty('--mv',fast?'.12s':'.45s');
+ $('clock').textContent=done?'Year complete':`Week ${week()}, day ${day()%7+1}`;
+ S.forEach((s,i)=>{const t=T[i],keep=new Set;
+  s.bay.forEach((c,b)=>{if(c){keep.add(c.id);put(t,c,55+b*63,194,1)}});
+  s.q.slice(0,8).forEach((c,k)=>{keep.add(c.id);put(t,c,46+(k%4)*62,k<4?230:270,1)});
+  for(const c of s.gone||[]){const g=t.cars.querySelector(`[data-c="${c.id}"]`);if(g){keep.add(c.id);g.dataset.x=1;g.style.transform='translate(345px,286px) scale(1)';setTimeout(()=>g.remove(),500)}}s.gone=[];
+  t.cars.querySelectorAll('.car').forEach(g=>{if(!keep.has(+g.dataset.c)&&!g.dataset.x)g.remove()});
+  t.doors.forEach((d,k)=>d.setAttribute('visibility',(k>>1)<s.mechs?'hidden':'visible'));
+  t.think.setAttribute('visibility',s.think>now?'visible':'hidden');t.more.textContent=s.q.length>8?`+${s.q.length-8}`:'';
+  [money(s.profit)+' profit','$'+s.rate+'/hr',s.mechs,s.q.length,s.rep.toFixed(1)+' / 5'].forEach((v,k)=>t.dd[k].textContent=v)});
+ const tot=away+S.reduce((a,s)=>a+s.sh,0);[...S,{name:'Left town',sh:away}].forEach((s,i)=>{const d=$('sb').children[i],p=Math.round(100*s.sh/tot);d.style.flex=`${s.sh/tot} 1 0`;d.title=`${s.name} ${p}%`;d.textContent=p<9?'':innerWidth<600?p+'%':d.title});
+ feed();chart()}
+let fk='';
+function feed(){const L=log.filter(l=>flt==='All'||l.s.name===flt).slice(0,60),k=flt+(L[0]?.id)+'/'+sel?.id+'/'+S[0].style+log.length;if(k===fk)return;fk=k;
+ $('feed').innerHTML=L.map(l=>`<button data-l="${l.id}" aria-pressed="${l===sel}"><i style="background:${l.s.color}"></i><b>${l.s.name}</b> ${l.ch}<br><small>Week ${l.wk}. ${l.why}</small></button>`).join('');
+ if(sel)$('det').innerHTML=`<small>${sel.s.name}, week ${sel.wk}</small><blockquote>${sel.say1}</blockquote><h3>What the shop was told</h3><pre>${JSON.stringify(sel.told,null,2)}</pre><h3>What it sent back</h3><pre>${JSON.stringify(sel.sent,null,2).replace(/\[\s+([^\]]+?)\s+\]/g,(m,a)=>'['+a.replace(/\s+/g,' ')+']')}</pre>`}
+let cw=0;
+function chart(){const v=$('ch'),W=v.clientWidth,H=300;if(!W)return;const n=S[0].hist.length,all=S.flatMap(s=>s.hist),lo=Math.min(0,...all),hi=Math.max(10000,...all),st=[5e3,1e4,2e4,5e4,1e5,2e5].find(q=>(hi-lo)/q<=5)||5e5,x=i=>64+(W-64-92)*i/52,y=p=>H-28-(H-46)*(p-lo)/(hi-lo);
+ let o='';for(let g=Math.ceil(lo/st)*st;g<=hi;g+=st)o+=`<path d="M64 ${y(g)}H${W-92}" stroke="var(--line)"/><text x="56" y="${y(g)+5}" text-anchor="end">${g<0?'-':''}$${g?Math.abs(g/1000)+'k':0}</text>`;
+ for(const w of W<520?[1,26,52]:[1,13,26,39,52])o+=`<text x="${x(w)}" y="${H-6}" text-anchor="middle">Wk ${w}</text>`;
+ let py=-99;for(const s of [...S].sort((a,b)=>b.profit-a.profit)){const e=s.hist[n-1],ly=Math.max(y(e)+5,py+17);py=ly;
+  o+=`<path d="M${s.hist.map((p,i)=>x(i)+' '+y(p)).join('L')}" fill="none" stroke="${s.color}" stroke-width="3" stroke-linejoin="round"/><circle cx="${x(n-1)}" cy="${y(e)}" r="4.5" fill="${s.color}"/><text x="${x(n-1)+10}" y="${ly}">${s.name}</text>`}
+ v.innerHTML=o}
+const ui=()=>{$('play').textContent=on?'Pause':'Play';for(const b of document.querySelectorAll('[data-s]'))b.setAttribute('aria-pressed',+b.dataset.s===speed);
+ $('flt').innerHTML=['All',...DEF.map(d=>d[0])].map(n=>`<button data-f="${n}" aria-pressed="${n===flt}">${n}</button>`).join('')};
+$('play').onclick=()=>{on=!on;ui()};
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{speed=+b.dataset.s;on=true;ui()});
+$('end').onclick=()=>{quiet=true;while(!done)step();quiet=false;sel=log[0];draw()};
+$('new').onclick=()=>{reset();on=true;ui()};
+$('flt').onclick=e=>{const b=e.target.closest('button');if(b){flt=b.dataset.f;sel=log.find(l=>flt==='All'||l.s.name===flt)||sel;ui();feed()}};
+$('feed').onclick=e=>{const b=e.target.closest('button');if(b){sel=log.find(l=>l.id===+b.dataset.l);const y=$('feed').scrollTop;feed();$('feed').scrollTop=y}};
+document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{if(done)return say('That year is over. Press New run first.');const e=b.dataset.e,D=day();
+ if(e==='cold'){fx.cold=D+14;say('Cold snap: dead batteries and bad brakes all over town for two weeks. Watch the lots fill up.')}
+ if(e==='gas'){fx.gas=D+21;say('Gas prices spiked: people drive less, so there are fewer repairs for three weeks.')}
+ if(e==='poach'){const s=S.slice(0,3).filter(s=>s.mechs>1).sort((a,b)=>b.profit-a.profit)[0];s?quit(s,'was poached'):say('No AI shop has a mechanic to spare.')}
+ draw()});
+let last=0;
+function loop(t){const gap=speed===1?260:40;if(on&&!done&&t>hold&&t-last>gap){last=t;step();draw()}else if(on&&hold&&t<hold+60)S.forEach((s,i)=>T[i].think.setAttribute('visibility',s.think>t?'visible':'hidden'));requestAnimationFrame(loop)}
+const ro=new ResizeObserver(()=>{if($('ch').clientWidth!==cw){cw=$('ch').clientWidth;chart()}});
+if(matchMedia('(prefers-reduced-motion:reduce)').matches)on=false;
+reset();ui();ro.observe($('ch'));requestAnimationFrame(loop);
+window.__sim={TUNE,get S(){return S},get log(){return log}};
+}
+</script></body></html>
