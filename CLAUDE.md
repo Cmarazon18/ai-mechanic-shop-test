@@ -6,7 +6,11 @@ Never call a real AI model without asking first. Tests must never use one.
 **Status:** stage 1 is done. The town numbers and the Standard and bot rules were approved and are
 **locked** by `tests/test_locked.py`. Changing them needs the owner's approval. Stage 2 (one AI
 shop) is built and tested with fakes. Its two real checks, `check-ai claude` and a 2-week run, still
-need the owner's OK and have not been done. The Claude model in the config is only a suggestion.
+need the owner's OK and have not been done.
+
+**Models:** the owner chose the Claude model and medium effort now in `config.toml`. For GPT in
+stage 3 the owner wants Astra 6.3 at medium effort. That is still to be confirmed: check the exact
+model name, and that `codex exec` offers it on a ChatGPT plan, then ask the owner before using it.
 
 ## Commands
 

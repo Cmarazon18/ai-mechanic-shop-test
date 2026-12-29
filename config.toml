@@ -109,7 +109,7 @@ retry_waits = [10, 60, 300] # seconds to wait after each technical problem, then
 
 [ai.claude]
 connector = "claude"
-model = "claude-haiku-5-5"  # a suggestion, not yet confirmed by the owner
+model = "claude-opus-5-6"   # chosen by the owner
 effort = "medium"           # how hard it thinks: low, medium, high, xhigh or max
 
 [ai.fake]                   # no real AI; for trying things out for free
